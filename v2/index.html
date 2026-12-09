@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="../support.js"></script>
+<script src="../support.js?v=20261209b"></script>
 </head>
 <body>
 <x-dc>
@@ -12,13 +12,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-<script src="config.js"></script>
-<script src="chiffrement.js"></script>
-<script src="api.js"></script>
+<script src="config.js?v=20261209b"></script>
+<script src="chiffrement.js?v=20261209b"></script>
+<script src="api.js?v=20261209b"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="stockage-v2.js"></script>
-<script src="attestation.js"></script>
-<script src="rgpd.js"></script>
+<script src="stockage-v2.js?v=20261209b"></script>
+<script src="attestation.js?v=20261209b"></script>
+<script src="rgpd.js?v=20261209b"></script>
 <style>
   @font-face { font-family: "Marianne"; src: url("../fonts/Marianne-Light.woff2") format("woff2"); font-weight: 300; font-style: normal; font-display: swap; }
   @font-face { font-family: "Marianne"; src: url("../fonts/Marianne-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
@@ -4434,7 +4434,7 @@ class Component extends DCLogic {
       basculerLoginMemoriser: () => this.setState({ loginMemoriser: st.loginMemoriser === false }),
       cleLocaleTexte: st.cleLocale ? "Clé mémorisée dans ce navigateur depuis le " + new Date(st.cleLocale.le).toLocaleDateString("fr-FR") + " : le fichier et la phrase secrète ne sont plus demandés ici. Le mot de passe et la double authentification restent obligatoires." : "La clé n'est pas mémorisée dans ce navigateur : le fichier et la phrase secrète sont demandés à chaque connexion. Pour la mémoriser, cochez la case à l'étape « Clé de lecture » de la connexion.",
       cleLocaleMemorisee: !!st.cleLocale,
-      oublierCleLocale: () => window.Stockage.oublierCle().then(() => this.setState({ cleLocale: null, toast: "Clé oubliée sur cet appareil : elle sera redemandée à la prochaine connexion." })),
+      oublierCleLocale: () => (window.Stockage.oublierCle ? window.Stockage.oublierCle() : Promise.resolve()).then(() => this.setState({ cleLocale: null, toast: "Clé oubliée sur cet appareil : elle sera redemandée à la prochaine connexion." })),
       majLoginFichier: e => { const f = e.target.files && e.target.files[0]; if (f) f.text().then(t => this.setState({ loginFichier: t, loginErreur: "" })); },
       indiceId: st.config.adminId, indiceMdp: st.config.adminMdp,
       majLoginId: e => this.setState({ loginId: e.target.value }),
@@ -4741,7 +4741,7 @@ class Component extends DCLogic {
     } else if (r.etape === "cle") {
       this.setState({ loginEtape: "cle", loginQr: "", loginSecret: "" });
     } else if (r.etape === "pret") {
-      window.Stockage.cleMemorisee().then(c => this.setState({ cleLocale: c })).catch(() => {});
+      if (window.Stockage.cleMemorisee) window.Stockage.cleMemorisee().then(c => this.setState({ cleLocale: c })).catch(() => {});
       const rv = this._routeVoulue; this._routeVoulue = null;
       this.setState({ authed: true, route: rv ? rv.route : "admin", selected: rv && rv.route === "ticket" ? rv.selected : null, loginEtape: "identifiants", loginPhrase: "", loginFichier: "", loginErreur: "" });
       this.brancherStockage();
