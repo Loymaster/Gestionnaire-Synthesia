@@ -52,16 +52,25 @@
   /* ------------------------------------------------------------------ connexion administrateur */
 
   /* Étape 1 : adresse et mot de passe. Renvoie l'étape suivante. */
+  /* Durée d'une connexion administrateur : 6 heures après la saisie du mot de passe.
+     Dans ce délai, recharger la page ou y revenir ne redemande rien ; au-delà, tout est redemandé. */
+  var DUREE_SESSION = 6 * 3600 * 1000, CLE_DEBUT = 'gestionnaire-synthesia-v2-connexion';
+  function debutSession() { try { return +localStorage.getItem(CLE_DEBUT) || 0; } catch (e) { return 0; } }
+  function finSession() { var d = debutSession(); return d ? d + DUREE_SESSION : 0; }
+  function sessionExpiree() { return Date.now() >= finSession(); }
+
   async function seConnecter(email, mdp) {
     var r = await client().auth.signInWithPassword({ email: String(email || '').trim(), password: mdp || '' });
     if (r.error) throw new Error(/invalid/i.test(r.error.message) ? 'Adresse ou mot de passe incorrect.' : r.error.message);
+    try { localStorage.setItem(CLE_DEBUT, String(Date.now())); } catch (e) {}
     return etapeSuivante();
   }
 
-  /* Session déjà ouverte dans ce navigateur (rechargement de la page) */
+  /* Session déjà ouverte dans ce navigateur (rechargement de la page, retour en arrière) */
   async function reprendreSession() {
     var s = await client().auth.getSession();
     if (!s.data || !s.data.session) return { etape: 'identifiants' };
+    if (sessionExpiree()) { await deconnexion(); return { etape: 'identifiants', expiree: true }; }
     return etapeSuivante();
   }
 
@@ -165,6 +174,7 @@
 
   async function deconnexion() {
     clePrivee = null; demandes = {}; tickets = {}; parRef = {};
+    try { localStorage.removeItem(CLE_DEBUT); } catch (e) {}
     try { await client().auth.signOut(); } catch (e) {}
   }
 
@@ -491,7 +501,7 @@
     adresseApi: function () { return C.supabaseUrl + ' (Supabase, Union européenne)'; },
     config: function () { return {}; }, ecrireConfig: function () {},
     /* connexion */
-    seConnecter: seConnecter, reprendreSession: reprendreSession, cleMemorisee: cleMemorisee, oublierCle: oublierCle, enrolerDoubleAuth: enrolerDoubleAuth,
+    seConnecter: seConnecter, reprendreSession: reprendreSession, finSession: finSession, sessionExpiree: sessionExpiree, cleMemorisee: cleMemorisee, oublierCle: oublierCle, enrolerDoubleAuth: enrolerDoubleAuth,
     verifierCode: verifierCode, ouvrirCle: ouvrirCle, deconnexion: deconnexion, cleOuverte: function () { return !!clePrivee; },
     /* administrateur */
     charger: charger, majDemande: majDemande,
