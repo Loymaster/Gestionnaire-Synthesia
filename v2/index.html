@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="../support.js"></script>
+<script src="../support.js?v=20261209c"></script>
 </head>
 <body>
 <x-dc>
@@ -12,13 +12,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-<script src="config.js"></script>
-<script src="chiffrement.js"></script>
-<script src="api.js"></script>
+<script src="config.js?v=20261209c"></script>
+<script src="chiffrement.js?v=20261209c"></script>
+<script src="api.js?v=20261209c"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="stockage-v2.js"></script>
-<script src="attestation.js"></script>
-<script src="rgpd.js"></script>
+<script src="stockage-v2.js?v=20261209c"></script>
+<script src="attestation.js?v=20261209c"></script>
+<script src="rgpd.js?v=20261209c"></script>
 <style>
   @font-face { font-family: "Marianne"; src: url("../fonts/Marianne-Light.woff2") format("woff2"); font-weight: 300; font-style: normal; font-display: swap; }
   @font-face { font-family: "Marianne"; src: url("../fonts/Marianne-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
@@ -383,6 +383,10 @@
             <span style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 7px;">Mot de passe</span>
             <input type="password" autocomplete="current-password" value="{{ loginMdp }}" onChange="{{ majLoginMdp }}" onKeyDown="{{ loginTouche }}" placeholder="••••••••" style="width: 100%; padding: 11px 13px; border: 1px solid #c8d2e4; border-radius: 8px; font-size: 14.5px;" />
           </label>
+          <div style="margin: -8px 0 16px; font-size: 13px;"><button onClick="{{ motDePasseOublie }}" style="cursor: pointer; padding: 0; background: none; border: 0; color: #154194; text-decoration: underline; font-size: 13px;">Mot de passe oublié ?</button></div>
+          <sc-if value="{{ loginInfoVisible }}" hint-placeholder-val="{{ false }}">
+            <div style="margin: 0 0 16px; padding: 10px 12px; background: #eef3fc; border-radius: 8px; font-size: 13px; line-height: 1.5; color: #0d2452;">{{ loginInfo }}</div>
+          </sc-if>
         </sc-if>
 
         <sc-if value="{{ loginEtapeEnrolement }}" hint-placeholder-val="{{ false }}">
@@ -783,6 +787,24 @@
       </div>
 
       <div style="display: flex; flex-direction: column; gap: 16px; max-width: 820px;">
+
+        <div style="background: white; border: 1px solid #dfe5f0; border-radius: 12px; padding: 24px; box-shadow: {{ mdpCadre }};">
+          <h2 style="margin: 0 0 8px; font-size: 17px; font-weight: 600;">Mot de passe</h2>
+          <sc-if value="{{ mdpRecuperation }}" hint-placeholder-val="{{ false }}">
+            <p style="margin: 0 0 12px; font-size: 13.5px; font-weight: 600; color: #9a5b00;">Vous êtes arrivé par le lien « mot de passe oublié » : choisissez maintenant votre nouveau mot de passe.</p>
+          </sc-if>
+          <p style="margin: 0 0 14px; font-size: 13.5px; color: oklch(0.45 0 0); line-height: 1.55;">Au moins 12 caractères. Le changement s'applique dès la prochaine connexion ; la double authentification reste inchangée.</p>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px;">
+            <label style="display: block;"><span style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px;">Nouveau mot de passe</span>
+              <input type="password" autocomplete="new-password" value="{{ mdpNouveau }}" onChange="{{ majMdpNouveau }}" style="width: 100%; padding: 10px 12px; border: 1px solid #c8d2e4; border-radius: 8px; font-size: 14px;" /></label>
+            <label style="display: block;"><span style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px;">Confirmation</span>
+              <input type="password" autocomplete="new-password" value="{{ mdpConfirme }}" onChange="{{ majMdpConfirme }}" style="width: 100%; padding: 10px 12px; border: 1px solid #c8d2e4; border-radius: 8px; font-size: 14px;" /></label>
+          </div>
+          <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+            <button onClick="{{ changerMdp }}" style="cursor: pointer; padding: 9px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; background: #154194; color: white; border: 0;">Enregistrer le nouveau mot de passe</button>
+            <sc-if value="{{ mdpMsgVisible }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #154194;">{{ mdpMsg }}</span></sc-if>
+          </div>
+        </div>
 
         <div style="background: white; border: 1px solid #dfe5f0; border-radius: 12px; padding: 24px;">
           <h2 style="margin: 0 0 8px; font-size: 17px; font-weight: 600;">Clé de lecture sur cet appareil</h2>
@@ -2784,6 +2806,7 @@ class Component extends DCLogic {
       let voulu = null;
       if (st.authed && ROUTES_ADMIN.indexOf(st.route) >= 0) voulu = "#admin/" + st.route + (st.route === "ticket" && st.selected ? "/" + st.selected : "");
       else if (st.route === "login") voulu = /^#admin/.test(location.hash) ? location.hash : "#admin";
+      if (/access_token=|error_description=/.test(location.hash)) return;   /* jetons du lien reçu par courriel : lus par Supabase */
       if (voulu && location.hash !== voulu) history.replaceState(null, "", location.pathname + location.search + voulu);
       else if (!voulu && /^#admin/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
     } catch (e) {}
@@ -4419,6 +4442,27 @@ class Component extends DCLogic {
       allerPublic,
 
       loginId: st.loginId, loginMdp: st.loginMdp, loginErreur: st.loginErreur,
+      loginInfo: st.loginInfo || "", loginInfoVisible: !!st.loginInfo,
+      motDePasseOublie: async () => {
+        this.setState({ loginErreur: "", loginInfo: "" });
+        try {
+          await window.Stockage.demanderReinitialisation(st.loginId);
+          this.setState({ loginInfo: "Si cette adresse est celle d'un compte administrateur, un courriel de réinitialisation vient de partir (pensez aux indésirables). Le lien qu'il contient vous connecte ; la double authentification vous sera demandée, puis vous choisirez un nouveau mot de passe." });
+        } catch (e) { this.setState({ loginErreur: e.message }); }
+      },
+      mdpNouveau: st.mdpNouveau || "", mdpConfirme: st.mdpConfirme || "",
+      majMdpNouveau: e => this.setState({ mdpNouveau: e.target.value }),
+      majMdpConfirme: e => this.setState({ mdpConfirme: e.target.value }),
+      mdpMsg: st.mdpMsg || "", mdpMsgVisible: !!st.mdpMsg,
+      mdpRecuperation: !!(window.Stockage && window.Stockage.enRecuperation && window.Stockage.enRecuperation()),
+      mdpCadre: window.Stockage && window.Stockage.enRecuperation && window.Stockage.enRecuperation() ? "0 0 0 3px #f39200" : "none",
+      changerMdp: async () => {
+        if ((st.mdpNouveau || "") !== (st.mdpConfirme || "")) { this.setState({ mdpMsg: "Les deux saisies ne sont pas identiques." }); return; }
+        try {
+          await window.Stockage.changerMotDePasse(st.mdpNouveau);
+          this.setState({ mdpNouveau: "", mdpConfirme: "", mdpMsg: "Mot de passe modifié. Il sera demandé à la prochaine connexion." });
+        } catch (e) { this.setState({ mdpMsg: e.message }); }
+      },
       loginCode: st.loginCode, loginPhrase: st.loginPhrase, loginSecret: st.loginSecret,
       /* Image construite à valeur résolue (comme le lecteur vidéo) : le gabarit n'applique pas une image de fond calculée */
       loginQrImage: st.loginQr ? React.createElement("img", { src: qrEncode(st.loginQr), alt: "Code QR de double authentification",
@@ -4434,7 +4478,7 @@ class Component extends DCLogic {
       basculerLoginMemoriser: () => this.setState({ loginMemoriser: st.loginMemoriser === false }),
       cleLocaleTexte: st.cleLocale ? "Clé mémorisée dans ce navigateur depuis le " + new Date(st.cleLocale.le).toLocaleDateString("fr-FR") + " : le fichier et la phrase secrète ne sont plus demandés ici. Le mot de passe et la double authentification restent obligatoires." : "La clé n'est pas mémorisée dans ce navigateur : le fichier et la phrase secrète sont demandés à chaque connexion. Pour la mémoriser, cochez la case à l'étape « Clé de lecture » de la connexion.",
       cleLocaleMemorisee: !!st.cleLocale,
-      oublierCleLocale: () => window.Stockage.oublierCle().then(() => this.setState({ cleLocale: null, toast: "Clé oubliée sur cet appareil : elle sera redemandée à la prochaine connexion." })),
+      oublierCleLocale: () => (window.Stockage.oublierCle ? window.Stockage.oublierCle() : Promise.resolve()).then(() => this.setState({ cleLocale: null, toast: "Clé oubliée sur cet appareil : elle sera redemandée à la prochaine connexion." })),
       majLoginFichier: e => { const f = e.target.files && e.target.files[0]; if (f) f.text().then(t => this.setState({ loginFichier: t, loginErreur: "" })); },
       indiceId: st.config.adminId, indiceMdp: st.config.adminMdp,
       majLoginId: e => this.setState({ loginId: e.target.value }),
@@ -4741,8 +4785,8 @@ class Component extends DCLogic {
     } else if (r.etape === "cle") {
       this.setState({ loginEtape: "cle", loginQr: "", loginSecret: "" });
     } else if (r.etape === "pret") {
-      window.Stockage.cleMemorisee().then(c => this.setState({ cleLocale: c })).catch(() => {});
-      const rv = this._routeVoulue; this._routeVoulue = null;
+      if (window.Stockage.cleMemorisee) window.Stockage.cleMemorisee().then(c => this.setState({ cleLocale: c })).catch(() => {});
+      const rv = window.Stockage.enRecuperation && window.Stockage.enRecuperation() ? { route: "config" } : this._routeVoulue; this._routeVoulue = null;
       this.setState({ authed: true, route: rv ? rv.route : "admin", selected: rv && rv.route === "ticket" ? rv.selected : null, loginEtape: "identifiants", loginPhrase: "", loginFichier: "", loginErreur: "" });
       this.brancherStockage();
     } else {
