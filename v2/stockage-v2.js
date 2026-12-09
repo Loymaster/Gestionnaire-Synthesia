@@ -74,6 +74,7 @@
       return { etape: 'enrolement' };
     }
     if (!(await estAdmin())) { await deconnexion(); throw new Error("Ce compte n'a pas les droits d'administration."); }
+    if (!clePrivee) await chargerCleMemorisee();
     if (!clePrivee) return { etape: 'cle' };
     return { etape: 'pret' };
   }
@@ -100,12 +101,66 @@
     return etapeSuivante();
   }
 
-  /* Ouverture de la clé privée : elle reste en mémoire de l'onglet, jamais enregistrée */
-  async function ouvrirCle(texteFichier, phrase) {
+  /* Ouverture de la clé privée. Par défaut elle reste en mémoire de l'onglet ; sur demande,
+     elle est mémorisée dans ce navigateur (voir plus bas). */
+  async function ouvrirCle(texteFichier, phrase, memoriser) {
     var o = await window.Chiffrement.ouvrirClePrivee(texteFichier, phrase);
     if (o.empreinte !== C.empreinte) throw new Error("Ce fichier ne correspond pas à la clé du site (empreinte " + o.empreinte + ", attendue " + C.empreinte + ").");
     clePrivee = o.cle;
+    if (memoriser) { try { await memoriserCle(o.cle, o.empreinte); } catch (e) { console.warn('mémorisation de la clé impossible', e); } }
     return { etape: 'pret', empreinte: o.empreinte };
+  }
+
+  /* ---- Clé mémorisée sur cet appareil ----
+     La clé est rangée dans la base locale du navigateur (IndexedDB) sous forme d'objet CryptoKey
+     NON EXPORTABLE : le navigateur peut s'en servir pour déchiffrer, mais aucun script ne peut en
+     lire le contenu ni la copier ailleurs. Elle ne sert qu'après le mot de passe et la double
+     authentification (sans elles, aucune donnée chiffrée n'est accessible). « Oublier » l'efface. */
+  var BASE_LOCALE = 'gestionnaire-synthesia-v2', MAGASIN = 'cles', CLE_LOCALE = 'admin';
+  function baseLocale() {
+    return new Promise(function (ok, ko) {
+      if (!window.indexedDB) return ko(new Error('stockage local indisponible'));
+      var r = indexedDB.open(BASE_LOCALE, 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore(MAGASIN); };
+      r.onsuccess = function () { ok(r.result); };
+      r.onerror = function () { ko(r.error); };
+    });
+  }
+  async function operationLocale(mode, action) {
+    var db = await baseLocale();
+    try {
+      return await new Promise(function (ok, ko) {
+        var tx = db.transaction(MAGASIN, mode), req = action(tx.objectStore(MAGASIN));
+        tx.oncomplete = function () { ok(req && req.result); };
+        tx.onerror = tx.onabort = function () { ko(tx.error); };
+      });
+    } finally { db.close(); }
+  }
+  async function memoriserCle(cle, empreinte) {
+    if (cle.extractable) throw new Error('clé exportable : mémorisation refusée');
+    await operationLocale('readwrite', function (m) { return m.put({ cle: cle, empreinte: empreinte, le: new Date().toISOString() }, CLE_LOCALE); });
+  }
+  async function lireCleMemorisee() {
+    try { return await operationLocale('readonly', function (m) { return m.get(CLE_LOCALE); }) || null; } catch (e) { return null; }
+  }
+  /* Recharge la clé mémorisée si elle correspond à la clé du site et fonctionne réellement */
+  async function chargerCleMemorisee() {
+    var e = await lireCleMemorisee();
+    if (!e || !e.cle || e.empreinte !== C.empreinte) return false;
+    try {
+      var essai = await window.Chiffrement.chiffrer({ essai: 1 }, C.clePublique);
+      if ((await window.Chiffrement.dechiffrer(essai, e.cle)).essai !== 1) return false;
+    } catch (x) { return false; }
+    clePrivee = e.cle;
+    return true;
+  }
+  async function cleMemorisee() {
+    var e = await lireCleMemorisee();
+    return e && e.empreinte === C.empreinte ? { le: e.le, empreinte: e.empreinte } : null;
+  }
+  async function oublierCle() {
+    try { await operationLocale('readwrite', function (m) { return m.delete(CLE_LOCALE); }); } catch (e) {}
+    return true;
   }
 
   async function deconnexion() {
@@ -436,7 +491,7 @@
     adresseApi: function () { return C.supabaseUrl + ' (Supabase, Union européenne)'; },
     config: function () { return {}; }, ecrireConfig: function () {},
     /* connexion */
-    seConnecter: seConnecter, reprendreSession: reprendreSession, enrolerDoubleAuth: enrolerDoubleAuth,
+    seConnecter: seConnecter, reprendreSession: reprendreSession, cleMemorisee: cleMemorisee, oublierCle: oublierCle, enrolerDoubleAuth: enrolerDoubleAuth,
     verifierCode: verifierCode, ouvrirCle: ouvrirCle, deconnexion: deconnexion, cleOuverte: function () { return !!clePrivee; },
     /* administrateur */
     charger: charger, majDemande: majDemande,
