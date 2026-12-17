@@ -59,6 +59,33 @@
   function finSession() { var d = debutSession(); return d ? d + DUREE_SESSION : 0; }
   function sessionExpiree() { return Date.now() >= finSession(); }
 
+  /* Arrivée par le lien « mot de passe oublié » reçu par courriel : la connexion commence maintenant.
+     Le lien ne donne qu'une connexion partielle : la double authentification reste demandée. */
+  var recuperation = /type=recovery/.test(location.hash || '');
+  if (recuperation) { try { localStorage.setItem(CLE_DEBUT, String(Date.now())); } catch (e) {} }
+
+  async function demanderReinitialisation(email) {
+    email = String(email || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) throw new Error("Saisissez d'abord votre adresse dans le champ « Adresse ».");
+    var r = await client().auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + '?admin' });
+    if (r.error) throw new Error(/rate|limit/i.test(r.error.message) ? 'Trop de demandes récentes : réessayez dans une heure.' : r.error.message);
+    return true;
+  }
+  /* Changement du mot de passe (connexion complète exigée : mot de passe ou lien + double authentification) */
+  async function changerMotDePasse(nouveau) {
+    if (String(nouveau || '').length < 12) throw new Error('Le mot de passe doit compter au moins 12 caractères.');
+    var r = await client().auth.updateUser({ password: nouveau });
+    if (r.error) {
+      var m = r.error.message || '';
+      throw new Error(/same|different/i.test(m) ? "Le nouveau mot de passe doit être différent de l'ancien."
+        : /weak|pwned|leaked/i.test(m) ? 'Mot de passe trop faible ou déjà apparu dans une fuite de données : choisissez-en un autre.'
+        : /aal2|mfa/i.test(m) ? 'Validez d\'abord la double authentification.' : m);
+    }
+    recuperation = false;
+    return true;
+  }
+  function enRecuperation() { return recuperation; }
+
   async function seConnecter(email, mdp) {
     var r = await client().auth.signInWithPassword({ email: String(email || '').trim(), password: mdp || '' });
     if (r.error) throw new Error(/invalid/i.test(r.error.message) ? 'Adresse ou mot de passe incorrect.' : r.error.message);
@@ -501,7 +528,7 @@
     adresseApi: function () { return C.supabaseUrl + ' (Supabase, Union européenne)'; },
     config: function () { return {}; }, ecrireConfig: function () {},
     /* connexion */
-    seConnecter: seConnecter, reprendreSession: reprendreSession, finSession: finSession, sessionExpiree: sessionExpiree, cleMemorisee: cleMemorisee, oublierCle: oublierCle, enrolerDoubleAuth: enrolerDoubleAuth,
+    seConnecter: seConnecter, reprendreSession: reprendreSession, demanderReinitialisation: demanderReinitialisation, changerMotDePasse: changerMotDePasse, enRecuperation: enRecuperation, finSession: finSession, sessionExpiree: sessionExpiree, cleMemorisee: cleMemorisee, oublierCle: oublierCle, enrolerDoubleAuth: enrolerDoubleAuth,
     verifierCode: verifierCode, ouvrirCle: ouvrirCle, deconnexion: deconnexion, cleOuverte: function () { return !!clePrivee; },
     /* administrateur */
     charger: charger, majDemande: majDemande,
