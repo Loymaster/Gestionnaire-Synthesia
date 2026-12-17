@@ -2449,7 +2449,7 @@ function sauverModeles(m) {
   else { try { localStorage.setItem(CLE_MODELES, JSON.stringify(m)); } catch (e) {} }
 }
 /* Brief Syren : tout ce que le demandeur a rempli, dans l'ordre du formulaire, et la mention IA obligatoire */
-const MENTION_IA = "Le texte « Cette vidéo a été générée par une intelligence artificielle » doit apparaître tout le long de la vidéo en bas à droite.";
+const MENTION_IA = "Le texte « Cette vidéo a été générée par une intelligence artificielle » doit apparaître durant les deux premiers plans de la vidéo en bas à droite.";
 function briefSyren(t) {
   const deuxParties = ["3 min 30", "4 min", "4 min 30", "5 min"].indexOf(t.duree) >= 0;
   const docs = (t.pieces || []).filter(p => p && typeof p === "object" && !p.supprime).map(p => p.nom);
