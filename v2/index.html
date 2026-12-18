@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="../support.js?v=20261209c"></script>
+<script src="../support.js?v=20261218a"></script>
 </head>
 <body>
 <x-dc>
@@ -12,13 +12,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-<script src="config.js?v=20261209c"></script>
-<script src="chiffrement.js?v=20261209c"></script>
-<script src="api.js?v=20261209c"></script>
+<script src="config.js?v=20261218a"></script>
+<script src="chiffrement.js?v=20261218a"></script>
+<script src="api.js?v=20261218a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="stockage-v2.js?v=20261209c"></script>
-<script src="attestation.js?v=20261209c"></script>
-<script src="rgpd.js?v=20261209c"></script>
+<script src="stockage-v2.js?v=20261218a"></script>
+<script src="attestation.js?v=20261218a"></script>
+<script src="rgpd.js?v=20261218a"></script>
 <style>
   @font-face { font-family: "Marianne"; src: url("../fonts/Marianne-Light.woff2") format("woff2"); font-weight: 300; font-style: normal; font-display: swap; }
   @font-face { font-family: "Marianne"; src: url("../fonts/Marianne-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
@@ -436,7 +436,8 @@
         <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
           <span style="font-size: 13px; color: #154194;">{{ etatRafraichi }}</span>
           <button onClick="{{ rafraichir }}" style="cursor: pointer; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; background: #154194; color: white; border: 0;" style-hover="background: #0f3070;">Actualiser</button>
-          <button onClick="{{ saisirDemande }}" title="Enregistrer une demande à la place d'un formateur, sans lui écrire" style="cursor: pointer; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; background: white; color: #154194; border: 1px solid #154194;" style-hover="background: #eef3fc;">Saisir une demande</button>
+          <button onClick="{{ saisirDemande }}" title="Enregistrer une demande classique (avatar) à la place d'un formateur, sans lui écrire" style="cursor: pointer; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; background: white; color: #154194; border: 1px solid #154194;" style-hover="background: #eef3fc;">Saisir une demande classique</button>
+          <button onClick="{{ saisirDemandeSyren }}" title="Ouvrir le formulaire Syren en saisie administrateur, dans un nouvel onglet" style="cursor: pointer; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; background: white; color: #0b6e88; border: 1px solid #0b6e88;" style-hover="background: #e9f7fb;">Saisir une demande Syren</button>
           <button onClick="{{ basculerArchives }}" style="cursor: pointer; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; background: white; border: 1px solid #cfd8e8;" style-hover="background: oklch(0.96 0 0);">{{ labelArchives }} ({{ nbArchives }})</button>
           <button onClick="{{ seDeconnecter }}" style="cursor: pointer; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; background: white; border: 1px solid #cfd8e8;" style-hover="background: oklch(0.96 0 0);">Se déconnecter</button>
         </div>
@@ -4558,6 +4559,7 @@ class Component extends DCLogic {
       depotSilencieux: !!st.depotSilencieux,
       basculerDepotSilencieux: e => this.setState({ depotSilencieux: e.target.checked }),
       saisirDemande: () => { allerPublic(); this.setState({ depotSilencieux: true }); },
+      saisirDemandeSyren: () => window.open("syren.html?admin", "_blank", "noopener"),
       silencieux: st.silencieux,
       basculerSilencieux: e => this.setState({ silencieux: e.target.checked }),
       lienInput: st.lienInput,
