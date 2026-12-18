@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Demander une vidéo · Réseau GRETA</title>
-<link rel="stylesheet" href="formulaire.css?v=20261209c">
+<link rel="stylesheet" href="formulaire.css?v=20261218a">
 </head>
 <body>
 <div class="page">
@@ -19,6 +19,19 @@
       <h1>Demander une vidéo</h1>
       <p>Décrivez votre besoin et joignez vos documents. La vidéo est produite à partir de vos réponses, puis vous est envoyée pour validation.</p>
     </header>
+
+    <div id="admin-bandeau" hidden style="padding: 16px 18px; background: #fff6e8; border: 1px solid #f7cf92; border-radius: 10px; display: flex; flex-direction: column; gap: 10px;">
+      <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline;">
+        <strong style="font-size: 15px;">Saisie administrateur</strong>
+        <a id="admin-retour" href="index.html?admin#admin/admin" style="font-size: 13.5px; color: #154194;">Retour à l'espace administrateur</a>
+      </div>
+      <span style="font-size: 13.5px; line-height: 1.55;">Vous saisissez cette demande à la place d'un formateur : indiquez ci-dessous son nom et son adresse.</span>
+      <label style="display: flex; gap: 11px; align-items: flex-start; cursor: pointer;">
+        <input type="checkbox" id="admin-muet" checked style="width: 17px; height: 17px; margin-top: 2px; flex-shrink: 0; accent-color: #f39200;">
+        <span style="font-size: 13.5px; line-height: 1.55;"><strong>Ne prévenir personne.</strong> La demande est enregistrée sans accusé de réception au formateur ni notification à l'administration. Les courriels de la suite (vidéo prête, relances) partiront normalement.</span>
+      </label>
+    </div>
+    <div id="admin-absent" hidden class="alerte" style="font-size: 13.5px;">Session administrateur introuvable ou expirée : la demande serait déposée comme par un formateur (avec accusé de réception). Connectez-vous dans <a href="index.html?admin" style="color: inherit;">l'espace administrateur</a>, puis rouvrez ce formulaire.</div>
 
     <div class="bloc">
       <div class="bloc-titre"><span class="num">1</span><h2>Vous</h2></div>
@@ -145,14 +158,15 @@
       <li><span class="n">2</span><span class="t">Vous la recevez par courriel, pour la valider ou demander une modification (2 demandes de modification au maximum).</span></li>
       <li><span class="n">3</span><span class="t">Une fois validée, elle peut être diffusée. Une mise à jour reste possible plus tard.</span></li>
     </ol>
+    <a id="conf-admin" class="bouton" hidden href="index.html?admin#admin/admin" style="text-decoration: none;">Ouvrir la demande dans l'espace administrateur</a>
     <button type="button" class="bouton second" id="nouvelle">Déposer une autre demande</button>
   </section>
 </div>
 
-<script src="config.js?v=20261209c"></script>
-<script src="chiffrement.js?v=20261209c"></script>
-<script src="api.js?v=20261209c"></script>
-<script src="rgpd.js?v=20261209c"></script>
+<script src="config.js?v=20261218a"></script>
+<script src="chiffrement.js?v=20261218a"></script>
+<script src="api.js?v=20261218a"></script>
+<script src="rgpd.js?v=20261218a"></script>
 <script>
 (function () {
   'use strict';
@@ -323,8 +337,9 @@
       var echecs = etat.fichiers.length ? await envoyerFichiers(etat.fichiers) : [];
       etat.echecs = echecs;
 
-      $("etat").textContent = "Envoi de l'accusé de réception…";
-      var c = etat.depot.deja ? { ok: true } : await ApiV2.courriel({ action: "depot", token: etat.depot.token, email: email, nom: nom });
+      var muet = etat.admin && $("admin-muet").checked;
+      if (!muet) $("etat").textContent = "Envoi de l'accusé de réception…";
+      var c = muet ? { ok: true, muet: true } : etat.depot.deja ? { ok: true } : await ApiV2.courriel({ action: "depot", token: etat.depot.token, email: email, nom: nom });
       if (!etat.depot.deja) await ApiV2.contactRobot(etat.depot.token, email, nom);
       confirmer(c, email);
     } catch (e) {
@@ -342,11 +357,18 @@
     $("conf-ref").textContent = etat.depot.ref;
     var n = etat.fichiers.length - etat.echecs.length;
     $("conf-docs").textContent = n === 0 ? "aucun document joint" : (n === 1 ? "1 document joint" : n + " documents joints");
-    $("conf-courriel").textContent = c && c.ok
+    $("conf-courriel").textContent = c && c.muet
+      ? "Saisie administrateur : aucun courriel n'a été envoyé (ni accusé de réception au formateur, ni notification)."
+      : c && c.ok
       ? "Un accusé de réception vient de vous être envoyé à " + email + "."
       : "L'accusé de réception n'a pas pu être envoyé. Votre demande est bien enregistrée : conservez le lien ci-dessous.";
     $("conf-lien").value = base + "suivi.html?suivi=" + etat.depot.token;
     afficherEchecs();
+    if (etat.admin) {
+      var a = $("conf-admin");
+      a.hidden = false;
+      a.href = "index.html?admin#admin/ticket/" + etat.depot.id;
+    }
     $("vue-formulaire").hidden = true; $("vue-confirmation").hidden = false;
     window.scrollTo(0, 0);
   }
@@ -421,6 +443,21 @@
   }
   $("nouvelle").addEventListener("click", reinitialiser);
   rendre();
+
+  /* Saisie administrateur (syren.html?admin, ouvert depuis l'espace administrateur) :
+     la session de l'outil (même site) est vérifiée — administrateur, double authentification, moins de 6 h. */
+  if (/[?&]admin\b/.test(location.search)) {
+    var charger = function (src) { return new Promise(function (ok, ko) { var s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = function () { ko(new Error("chargement impossible : " + src)); }; document.head.appendChild(s); }); };
+    charger("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js")
+      .then(function () { return charger("stockage-v2.js?v=20261218a"); })
+      .then(function () { return window.Stockage.reprendreSession(); })
+      .then(function (r) {
+        etat.admin = r && (r.etape === "pret" || r.etape === "cle");
+        $("admin-bandeau").hidden = !etat.admin;
+        $("admin-absent").hidden = !!etat.admin;
+      })
+      .catch(function () { etat.admin = false; $("admin-absent").hidden = false; });
+  }
 })();
 </script>
 </body>
